@@ -1,0 +1,40 @@
+{
+  "viewer": "dexa_body_twin.html",
+  "viewer_sha256": "5addcd4df94199db84d15c8545e23258ed4a0a0609931ec95d654e72cc8e8678",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "webgl": {
+    "ready": true,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "three": "128"
+  },
+  "regions": 7,
+  "massGatePercent": 0,
+  "provenance": "synthetic",
+  "interactions": {
+    "hovered": "trunk",
+    "selected": "trunk",
+    "inspector": "Trunk"
+  },
+  "modes": {
+    "lean": {
+      "pressed": "true",
+      "legend": "Lean soft-tissue mass · kg",
+      "note": "Lean soft tissue is not a direct skeletal-muscle measurement."
+    },
+    "bmd": {
+      "pressed": "true",
+      "legend": "Areal BMD · g/cm²",
+      "note": "Areal density, not bone mineral content (BMC is a mass). X-ray layer is a schematic. 1 of 7 regions unresolved (not reported)."
+    }
+  },
+  "consoleErrors": [],
+  "screenshots": [
+    "preview.png",
+    "preview-region.png",
+    "preview-lean.png",
+    "preview-bmd.png"
+  ]
+}

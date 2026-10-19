@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3D DEXA body-composition twin — schematic teaching viewer</title>
+<meta name="description" content="Single-file viewer that maps a documented synthetic DEXA-style report onto a schematic seven-region mannequin. Not a medical device." />
+<style>
+  :root{
+    --bg:#060911; --panel:rgba(12,20,32,.88); --line:rgba(56,189,248,.26);
+    --ink:#e8f1f8; --muted:#8fa3b8; --accent:#38bdf8; --ok:#4ade80; --warn:#fbbf24; --bad:#f87171;
+    --mono:"Cascadia Code","SFMono-Regular",Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--ink); overflow:hidden;
+    font-family:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  #scene.dragging{cursor:grabbing}
+  #scene.pointing{cursor:pointer}
+  .vignette{
+    position:fixed;inset:0;pointer-events:none;z-index:1;
+    background:radial-gradient(ellipse at 50% 42%,transparent 42%,rgba(2,5,10,.72) 100%);
+  }
+  .topbar{
+    position:fixed;top:0;left:0;right:0;z-index:12;display:flex;align-items:flex-start;
+    justify-content:space-between;gap:16px;padding:18px 22px;pointer-events:none;
+  }
+  .brand{pointer-events:auto;max-width:min(560px,52vw)}
+  .eyebrow{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:700}
+  h1{font-size:19px;font-weight:650;letter-spacing:-.01em;margin-top:3px}
+  h1 span{color:var(--muted);font-weight:400}
+  .badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .badge{
+    font-size:10px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;
+    border:1px solid rgba(148,163,184,.28);background:rgba(15,23,42,.72);
+    padding:3px 8px;border-radius:999px;color:#b7c7d8;
+  }
+  .badge.synthetic{color:#fcd34d;border-color:rgba(251,191,36,.4);background:rgba(120,53,15,.28)}
+  .badge.pass{color:var(--ok);border-color:rgba(74,222,128,.36);background:rgba(20,83,45,.3)}
+  .panel{
+    position:fixed;z-index:11;pointer-events:auto;width:336px;
+    background:var(--panel);backdrop-filter:blur(14px) saturate(1.2);
+    border:1px solid rgba(148,163,184,.16);border-radius:16px;
+    box-shadow:0 22px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.04);
+    padding:16px 17px;display:flex;flex-direction:column;gap:13px;max-height:calc(100vh - 150px);
+  }
+  .panel-left{top:96px;left:22px;overflow-y:auto}
+  .panel-right{top:96px;right:22px}
+  .panel h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .kpi{background:rgba(30,41,59,.48);border:1px solid rgba(148,163,184,.13);border-radius:11px;padding:9px 11px}
+  .kpi-label{font-size:10px;color:var(--muted);letter-spacing:.03em}
+  .kpi-value{font-size:17px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+  .kpi-value small{font-size:10.5px;font-weight:500;color:var(--muted);margin-left:2px}
+  .modes{display:flex;flex-direction:column;gap:6px}
+  .mode{
+    display:flex;align-items:center;gap:9px;width:100%;text-align:left;cursor:pointer;
+    background:rgba(30,41,59,.42);border:1px solid rgba(148,163,184,.16);color:#c7d5e3;
+    border-radius:10px;padding:8px 10px;font:inherit;font-size:12px;font-weight:600;
+    transition:border-color .15s,background .15s,color .15s;
+  }
+  .mode:hover{border-color:rgba(56,189,248,.55);color:#fff}
+  .mode[aria-pressed="true"]{background:rgba(2,132,199,.28);border-color:var(--accent);color:#fff}
+  .mode:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .mode .swatch{width:9px;height:9px;border-radius:3px;flex:none}
+  .mode .num{font-family:var(--mono);font-size:10px;color:var(--muted)}
+  .legend{margin-top:2px}
+  .legend-bar{height:8px;border-radius:999px;border:1px solid rgba(148,163,184,.2)}
+  .legend-scale{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:5px;font-variant-numeric:tabular-nums}
+  .legend-note{font-size:10.5px;color:var(--muted);margin-top:7px;line-height:1.45}
+  .divider{height:1px;background:linear-gradient(90deg,transparent,rgba(148,163,184,.24),transparent)}
+  .sym{display:flex;flex-direction:column;gap:6px;font-size:11.5px}
+  .sym-row{display:flex;justify-content:space-between;gap:8px;color:#c3d2e0}
+  .sym-row b{font-variant-numeric:tabular-nums;color:#fff;font-weight:650}
+  .tag{font-size:10px;color:var(--muted)}
+  #reg-name{font-size:16.5px;font-weight:650;letter-spacing:-.01em;min-height:22px}
+  #reg-note{font-size:11.5px;line-height:1.5;color:var(--muted);min-height:34px}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:12px;padding:5px 0;border-bottom:1px dashed rgba(148,163,184,.13)}
+  .row:last-child{border-bottom:0}
+  .row span:first-child{color:var(--muted)}
+  .row b{font-weight:600;font-variant-numeric:tabular-nums}
+  .missing{color:#93a3b3;font-style:italic;font-weight:400}
+  .share-label{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:2px}
+  .share{height:7px;border-radius:999px;background:#16202e;overflow:hidden;border:1px solid rgba(148,163,184,.14)}
+  .share i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#0ea5e9,#67e8f9);transition:width .25s ease}
+  .hint{
+    position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:12;
+    background:rgba(10,17,28,.86);border:1px solid rgba(148,163,184,.18);border-radius:999px;
+    padding:7px 16px;font-size:11.5px;color:var(--muted);white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;
+  }
+  .hint kbd{font-family:var(--mono);font-size:10px;background:#1b2836;border:1px solid #2e4053;border-radius:4px;padding:1px 5px;color:#cfe0ef}
+  #tooltip{
+    position:fixed;z-index:20;pointer-events:none;padding:5px 9px;border-radius:7px;
+    background:rgba(8,14,22,.94);border:1px solid rgba(56,189,248,.35);font-size:11px;color:#e6f2fb;
+    opacity:0;transform:translate(12px,12px);transition:opacity .12s;white-space:nowrap;
+  }
+  #fallback{
+    position:fixed;inset:0;z-index:40;display:none;place-items:center;background:#060911;padding:24px;overflow:auto;
+  }
+  #fallback .card{max-width:720px;width:100%;border:1px solid rgba(148,163,184,.22);border-radius:16px;padding:22px;background:#0b1420}
+  #fallback h2{font-size:18px;margin-bottom:10px}
+  #fallback p{color:var(--muted);font-size:13px;line-height:1.55;margin-bottom:10px}
+  #fallback table{width:100%;border-collapse:collapse;font-size:12px}
+  #fallback th,#fallback td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(148,163,184,.16)}
+  #fallback th{color:var(--muted);font-weight:600}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  @media (max-width:1080px){
+    .panel{width:300px}
+    .panel-left{left:14px;top:88px}
+    .panel-right{right:14px;top:88px}
+  }
+  @media (max-width:820px){
+    body{overflow:auto}
+    #scene{position:fixed;height:66vh}
+    .vignette{height:66vh}
+    .topbar{padding:12px 14px}
+    .brand{max-width:100%}
+    h1{font-size:16px}
+    .badges{gap:4px}
+    .panel{position:static;width:auto;margin:8px 12px;max-height:none}
+    .panel-left{margin-top:calc(66vh + 8px)}
+    .hint{position:static;transform:none;margin:8px 12px 16px;white-space:normal;text-align:center}
+    .layout-mobile{display:flex;flex-direction:column;position:relative;z-index:11;padding-top:0}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Rotatable schematic mannequin coloured by the selected body-composition metric"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="eyebrow">Body data viewer · seven-region partition</div>
+    <h1>3D body-composition twin <span>— schematic, not anatomical</span></h1>
+    <div class="badges">
+      <span class="badge synthetic" id="provenance-badge">synthetic teaching data</span>
+      <span class="badge pass" id="mass-badge">mass gate · pending</span>
+      <span class="badge">no diagnosis</span>
+    </div>
+  </div>
+</header>
+
+<aside class="panel panel-left" aria-label="Study summary and heatmap mode">
+  <div>
+    <h2>Whole-body summary</h2>
+    <div class="kpis" style="margin-top:8px">
+      <div class="kpi"><div class="kpi-label">Total mass</div><div class="kpi-value" id="kpi-total">—</div></div>
+      <div class="kpi"><div class="kpi-label">Fat mass</div><div class="kpi-value" id="kpi-fat">—</div></div>
+      <div class="kpi"><div class="kpi-label">Lean soft tissue</div><div class="kpi-value" id="kpi-lean">—</div></div>
+      <div class="kpi"><div class="kpi-label">Bone mineral</div><div class="kpi-value" id="kpi-bmc">—</div></div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div>
+    <h2>Heatmap layer</h2>
+    <div class="modes" style="margin-top:8px" role="group" aria-label="Heatmap layer">
+      <button class="mode" id="mode-fat" type="button" data-mode="fat" aria-pressed="true">
+        <span class="swatch" style="background:linear-gradient(90deg,#38bdf8,#facc15,#ef4444)"></span>
+        <span style="flex:1">Tissue fat %</span><span class="num">1</span>
+      </button>
+      <button class="mode" id="mode-lean" type="button" data-mode="lean" aria-pressed="false">
+        <span class="swatch" style="background:linear-gradient(90deg,#0e7490,#4ade80)"></span>
+        <span style="flex:1">Lean soft-tissue mass</span><span class="num">2</span>
+      </button>
+      <button class="mode" id="mode-bmd" type="button" data-mode="bmd" aria-pressed="false">
+        <span class="swatch" style="background:linear-gradient(90deg,#8a6a3a,#f5e6c8,#fff)"></span>
+        <span style="flex:1">Skeletal BMD (x-ray)</span><span class="num">3</span>
+      </button>
+    </div>
+    <div class="legend">
+      <div class="legend-bar" id="legend-bar"></div>
+      <div class="legend-scale"><span id="legend-min">—</span><span id="legend-unit"></span><span id="legend-max">—</span></div>
+      <div class="legend-note" id="legend-note">—</div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div>
+    <h2>Limb symmetry</h2>
+    <div class="sym" style="margin-top:8px">
+      <div class="sym-row"><span>Arms · lean delta</span><b id="sym-arms">—</b></div>
+      <div class="sym-row"><span>Legs · lean delta</span><b id="sym-legs">—</b></div>
+      <div class="tag">Larger side is the denominator. No reference population.</div>
+    </div>
+  </div>
+</aside>
+
+<aside class="panel panel-right" aria-label="Region inspector">
+  <div>
+    <h2>Region inspector</h2>
+    <div id="reg-name" style="margin-top:6px">Hover a segment</div>
+  </div>
+  <div id="reg-note">Hover or click any segment of the mannequin. Missing values are shown as <em>not reported</em>; nothing is imputed.</div>
+  <div>
+    <div class="row"><span>Fat %</span><b id="reg-fat">—</b></div>
+    <div class="row"><span>Fat mass</span><b id="reg-fatkg">—</b></div>
+    <div class="row"><span>Lean soft tissue</span><b id="reg-lean">—</b></div>
+    <div class="row"><span>Bone mineral (BMC)</span><b id="reg-bmc">—</b></div>
+    <div class="row"><span>Areal BMD</span><b id="reg-bmd">—</b></div>
+    <div class="row"><span>Z-score</span><b id="reg-z">—</b></div>
+  </div>
+  <div>
+    <div class="share-label"><span>Share of whole-body mass</span><span id="reg-share-txt">—</span></div>
+    <div class="share"><i id="reg-share" style="width:0%"></i></div>
+  </div>
+  <div class="tag" id="reg-provenance">Schematic geometry. Not a scanner ROI map.</div>
+</aside>
+
+<div class="hint">Drag to rotate · wheel to zoom · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> layers · <kbd>R</kbd> reset · <kbd>Esc</kbd> clear</div>
+<div id="tooltip" role="status" aria-live="polite"></div>
+
+<div id="fallback">
+  <div class="card">
+    <h2>3D view unavailable</h2>
+    <p id="fallback-reason">WebGL could not start in this browser. The same verified numbers are shown below; nothing is estimated.</p>
+    <table id="fallback-table"><thead><tr><th>Region</th><th>Fat %</th><th>Lean kg</th><th>BMC kg</th><th>BMD g/cm²</th><th>Z</th></tr></thead><tbody></tbody></table>
+  </div>
+</div>
+
+<script id="dexa-data" type="application/json">__DEXA_PAYLOAD__</script>
+<!-- INLINE_THREE -->
+<script>
+(function () {
+  "use strict";
+
+  var payload;
+  try {
+    payload = JSON.parse(document.getElementById("dexa-data").textContent);
+  } catch (err) {
+    document.getElementById("fallback-reason").textContent = "Embedded payload is not valid JSON: " + err.message;
+    document.getElementById("fallback").style.display = "grid";
+    return;
+  }
+
+  // ---------------------------------------------------------------- helpers
+  var REGION_ORDER = ["head", "left_arm", "right_arm", "trunk", "pelvis", "left_leg", "right_leg"];
+  var REGION_LABEL = {
+    head: "Head", left_arm: "Left arm", right_arm: "Right arm", trunk: "Trunk",
+    pelvis: "Pelvis", left_leg: "Left leg", right_leg: "Right leg"
+  };
+  var MODES = {
+    fat: {
+      field: "fat_pct", unit: "%", label: "Tissue fat",
+      stops: ["#1d4ed8", "#0ea5e9", "#22d3ee", "#a3e635", "#facc15", "#fb923c", "#ef4444"],
+      note: "Fat mass as a share of the declared fat-percent basis. Grey segments are unresolved."
+    },
+    lean: {
+      field: "lean_soft_kg", unit: "kg", label: "Lean soft-tissue mass",
+      stops: ["#0f3f4c", "#0e7490", "#14b8a6", "#34d399", "#a3e635"],
+      note: "Lean soft tissue is not a direct skeletal-muscle measurement."
+    },
+    bmd: {
+      field: "bmd_g_cm2", unit: "g/cm²", label: "Areal BMD",
+      stops: ["#6b4f2a", "#a67c3d", "#d9b46b", "#f1dca7", "#ffffff"],
+      note: "Areal density, not bone mineral content (BMC is a mass). X-ray layer is a schematic."
+    }
+  };
+  var MODE_KEYS = ["fat", "lean", "bmd"];
+  var regions = {};
+  payload.regions.forEach(function (r) { regions[r.id] = r; });
+  var summary = payload.summary || {};
+
+  function fmt(value, digits, unit) {
+    if (value === null || value === undefined || Number.isNaN(value)) return null;
+    return value.toFixed(digits) + (unit ? "\u00a0" + unit : "");
+  }
+  function clamp01(t) { return Math.max(0, Math.min(1, t)); }
+  function hexToRgb(hex) {
+    var v = parseInt(hex.slice(1), 16);
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  }
+  function gradientColor(stops, t) {
+    t = clamp01(t);
+    var scaled = t * (stops.length - 1);
+    var i = Math.min(stops.length - 2, Math.floor(scaled));
+    var f = scaled - i;
+    var a = hexToRgb(stops[i]), b = hexToRgb(stops[i + 1]);
+    return "rgb(" + Math.round(a[0] + (b[0] - a[0]) * f) + "," +
+      Math.round(a[1] + (b[1] - a[1]) * f) + "," +
+      Math.round(a[2] + (b[2] - a[2]) * f) + ")";
+  }
+  function domain(mode) {
+    var values = payload.regions
+      .map(function (r) { return r[MODES[mode].field]; })
+      .filter(function (v) { return typeof v === "number"; });
+    var min = Math.min.apply(null, values), max = Math.max.apply(null, values);
+    if (!values.length) return { min: 0, max: 1, count: 0 };
+    if (min === max) { min -= 0.5; max += 0.5; }
+    return { min: min, max: max, count: values.length };
+  }
+
+  // ---------------------------------------------------------------- DOM
+  var els = {
+    canvas: document.getElementById("scene"),
+    tooltip: document.getElementById("tooltip"),
+    regName: document.getElementById("reg-name"),
+    regNote: document.getElementById("reg-note"),
+    regFat: document.getElementById("reg-fat"),
+    regFatKg: document.getElementById("reg-fatkg"),
+    regLean: document.getElementById("reg-lean"),
+    regBmc: document.getElementById("reg-bmc"),
+    regBmd: document.getElementById("reg-bmd"),
+    regZ: document.getElementById("reg-z"),
+    regShare: document.getElementById("reg-share"),
+    regShareTxt: document.getElementById("reg-share-txt"),
+    regProvenance: document.getElementById("reg-provenance"),
+    legendBar: document.getElementById("legend-bar"),
+    legendMin: document.getElementById("legend-min"),
+    legendMax: document.getElementById("legend-max"),
+    legendUnit: document.getElementById("legend-unit"),
+    legendNote: document.getElementById("legend-note"),
+    massBadge: document.getElementById("mass-badge"),
+    provenanceBadge: document.getElementById("provenance-badge")
+  };
+
+  // ---------------------------------------------------------------- summary UI
+  (function fillSummary() {
+    var total = summary.total_mass_kg;
+    var fatPct = summary.fat_mass_fraction_percent;
+    document.getElementById("kpi-total").innerHTML = fmt(total, 2) + "<small>kg</small>";
+    document.getElementById("kpi-fat").innerHTML = fmt(summary.fat_kg, 2) + "<small>kg · " + fmt(fatPct, 1) + "%</small>";
+    document.getElementById("kpi-lean").innerHTML = fmt(summary.lean_soft_kg, 2) + "<small>kg</small>";
+    document.getElementById("kpi-bmc").innerHTML = fmt(summary.bmc_kg, 2) + "<small>kg</small>";
+
+    var err = summary.mass_discrepancy_percent;
+    var pass = typeof err === "number" && err <= 0.5;
+    els.massBadge.textContent = "mass gate · " + (pass ? "pass" : "fail") + " · " + fmt(err, 3) + "%";
+    els.massBadge.classList.toggle("pass", pass);
+
+    var kind = (payload.provenance && payload.provenance.kind) || "unknown";
+    els.provenanceBadge.textContent = kind.replace("_", " ") + " · not clinical";
+    if (kind === "synthetic") els.provenanceBadge.classList.add("synthetic");
+
+    var arms = summary.arms || {}, legs = summary.legs || {};
+    function delta(pair) {
+      if (typeof pair.difference_percent_of_larger !== "number") return "—";
+      var sign = pair.difference_percent_of_larger >= 0 ? "+" : "";
+      return sign + pair.difference_percent_of_larger.toFixed(2) + " %";
+    }
+    document.getElementById("sym-arms").textContent = delta(arms);
+    document.getElementById("sym-legs").textContent = delta(legs);
+  })();
+
+  // ---------------------------------------------------------------- THREE scene
+  var THREE;
+  var renderer, scene, camera, rig, tissueGroup, boneGroup;
+  var tissueMeshes = [], boneMeshes = [];
+  var materials = {};
+  var raycaster, pointer, hovered = null, selected = null, dragging = false;
+  var yaw = -0.35, pitch = 0.06, targetYaw = -0.35, targetPitch = 0.06;
+  var distance = 3.5, targetDistance = 3.5;
+  var autoRotate = true, interacted = false;
+  var currentMode = "fat";
+  var state = {
+    ready: false, mode: "fat", selected: null, hovered: null,
+    regions: payload.regions.length, threeRevision: null, renderer: null,
+    massGate: summary.mass_discrepancy_percent, provenance: payload.provenance && payload.provenance.kind
+  };
+  window.__DEXA_STATE__ = state;
+
+  function initThree() {
+    THREE = window.THREE;
+    if (!THREE) throw new Error("three.js did not load");
+
+    renderer = new THREE.WebGLRenderer({ canvas: els.canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.NoToneMapping;
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060911);
+    scene.fog = new THREE.Fog(0x060911, 4.6, 9.0);
+
+    camera = new THREE.PerspectiveCamera(33, window.innerWidth / window.innerHeight, 0.1, 60);
+    camera.position.set(0, 0.98, distance);
+    camera.lookAt(0, 0.9, 0);
+
+    var hemi = new THREE.HemisphereLight(0xbfe8ff, 0x0a1622, 0.55);
+    scene.add(new THREE.AmbientLight(0x8fb3c9, 0.22));
+    scene.add(hemi);
+    var key = new THREE.DirectionalLight(0xffffff, 0.72);
+    key.position.set(2.4, 3.4, 2.8);
+    scene.add(key);
+    var rim = new THREE.DirectionalLight(0x38bdf8, 0.46);
+    rim.position.set(-2.6, 1.6, -2.2);
+    scene.add(rim);
+    var fill = new THREE.DirectionalLight(0x9fb8cc, 0.2);
+    fill.position.set(0, 0.4, -3);
+    scene.add(fill);
+
+    rig = new THREE.Group();
+    scene.add(rig);
+
+    tissueGroup = new THREE.Group();
+    boneGroup = new THREE.Group();
+    rig.add(tissueGroup, boneGroup);
+
+    buildGround();
+    buildMannequin();
+    buildSkeleton();
+
+    raycaster = new THREE.Raycaster();
+    pointer = new THREE.Vector2();
+
+    state.threeRevision = THREE.REVISION;
+    var gl = renderer.getContext();
+    var dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    state.renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : "webgl";
+    state.ready = true;
+    applyMode("fat");
+    animate();
+  }
+
+  function buildGround() {
+    var grid = new THREE.GridHelper(9, 36, 0x1b3b4d, 0x102433);
+    grid.position.y = 0.001;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.55;
+    scene.add(grid);
+
+    var ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.54, 0.562, 96),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.34, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.004;
+    scene.add(ring);
+
+    var disc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.54, 64),
+      new THREE.MeshBasicMaterial({ color: 0x0a1a26, transparent: true, opacity: 0.72 })
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = 0.002;
+    scene.add(disc);
+
+    // Soft contact shadow so the schematic stands on the platform.
+    var shadowCanvas = document.createElement("canvas");
+    shadowCanvas.width = shadowCanvas.height = 256;
+    var shadowCtx = shadowCanvas.getContext("2d");
+    var gradient = shadowCtx.createRadialGradient(128, 128, 8, 128, 128, 124);
+    gradient.addColorStop(0, "rgba(0,0,0,0.62)");
+    gradient.addColorStop(0.55, "rgba(0,0,0,0.26)");
+    gradient.addColorStop(1, "rgba(0,0,0,0)");
+    shadowCtx.fillStyle = gradient;
+    shadowCtx.fillRect(0, 0, 256, 256);
+    var shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.05, 0.66),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false })
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.set(0, 0.005, 0.03);
+    scene.add(shadow);
+  }
+
+  function tissueMaterial(id) {
+    if (!materials[id]) {
+      materials[id] = new THREE.MeshStandardMaterial({
+        color: 0x9fb3c8, roughness: 0.74, metalness: 0.0,
+        emissive: 0x000000, transparent: true, opacity: 1, side: THREE.FrontSide
+      });
+    }
+    return materials[id];
+  }
+
+  function addPart(group, geometry, position, id, rotation, scale) {
+    var mesh = new THREE.Mesh(geometry, tissueMaterial(id));
+    mesh.position.set(position[0], position[1], position[2]);
+    if (rotation) mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
+    if (scale) mesh.scale.set(scale[0], scale[1], scale[2]);
+    mesh.userData.regionId = id;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    group.add(mesh);
+    tissueMeshes.push(mesh);
+    return mesh;
+  }
+
+  function limbSegment(a, b, rTop, rBottom, id) {
+    var va = new THREE.Vector3(a[0], a[1], a[2]);
+    var vb = new THREE.Vector3(b[0], b[1], b[2]);
+    var dir = new THREE.Vector3().subVectors(vb, va);
+    var len = dir.length();
+    var geo = new THREE.CylinderGeometry(rTop, rBottom, len, 20, 1, false);
+    var mesh = new THREE.Mesh(geo, tissueMaterial(id));
+    mesh.position.copy(va).add(vb).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    mesh.userData.regionId = id;
+    tissueGroup.add(mesh);
+    tissueMeshes.push(mesh);
+    return mesh;
+  }
+
+  function buildMannequin() {
+    // Schematic proportions: ~1.70 m, head at the top, feet on the platform.
+    addPart(tissueGroup, new THREE.SphereGeometry(0.101, 32, 24), [0, 1.594, 0.006], "head", null, [0.93, 1.07, 0.96]);
+    addPart(tissueGroup, new THREE.CylinderGeometry(0.047, 0.052, 0.065, 20), [0, 1.492, 0], "head");
+
+    // Torso: lathed profile (waist -> ribcage -> shoulders), flattened front-to-back.
+    var trunkProfile = [[0.955, 0.136], [1.02, 0.144], [1.10, 0.156], [1.20, 0.168], [1.30, 0.174], [1.38, 0.170], [1.405, 0.158]];
+    var trunkPoints = trunkProfile.map(function (pair) { return new THREE.Vector2(pair[1], pair[0]); });
+    addPart(tissueGroup, new THREE.LatheGeometry(trunkPoints, 40), [0, 0, 0], "trunk", null, [1, 1, 0.66]);
+    addPart(tissueGroup, new THREE.SphereGeometry(0.158, 32, 20), [0, 1.403, 0], "trunk", null, [1, 0.36, 0.66]);
+    // Shoulder caps belong to the trunk silhouette, not to the arm segments.
+    addPart(tissueGroup, new THREE.SphereGeometry(0.062, 20, 16), [0.166, 1.386, 0], "trunk", null, [1, 0.9, 0.9]);
+    addPart(tissueGroup, new THREE.SphereGeometry(0.062, 20, 16), [-0.166, 1.386, 0], "trunk", null, [1, 0.9, 0.9]);
+
+    // Pelvis: lathed block joining the waist to the thighs.
+    var pelvisProfile = [[0.782, 0.106], [0.800, 0.124], [0.858, 0.141], [0.918, 0.144], [0.962, 0.136]];
+    var pelvisPoints = pelvisProfile.map(function (pair) { return new THREE.Vector2(pair[1], pair[0]); });
+    addPart(tissueGroup, new THREE.LatheGeometry(pelvisPoints, 32), [0, 0, 0], "pelvis", null, [1, 1, 0.7]);
+    addPart(tissueGroup, new THREE.SphereGeometry(0.106, 24, 16), [0, 0.784, 0], "pelvis", null, [1, 0.4, 0.7]);
+
+    // Arms: shoulder joint, upper arm, elbow, forearm, hand. Subject left = +X.
+    [{ id: "left_arm", sign: 1 }, { id: "right_arm", sign: -1 }].forEach(function (s) {
+      var sx = 0.186 * s.sign;
+      addPart(tissueGroup, new THREE.SphereGeometry(0.058, 18, 14), [sx, 1.375, 0], s.id, null, [1, 1, 0.92]);
+      limbSegment([sx, 1.362, 0], [sx + 0.058 * s.sign, 1.112, 0.008], 0.052, 0.043, s.id);
+      addPart(tissueGroup, new THREE.SphereGeometry(0.045, 16, 12), [sx + 0.058 * s.sign, 1.108, 0.008], s.id);
+      limbSegment([sx + 0.058 * s.sign, 1.10, 0.008], [sx + 0.086 * s.sign, 0.872, 0.018], 0.043, 0.035, s.id);
+      addPart(tissueGroup, new THREE.SphereGeometry(0.042, 16, 12), [sx + 0.09 * s.sign, 0.836, 0.02], s.id, null, [0.82, 1.15, 0.66]);
+    });
+
+    // Legs: hip joint, thigh, knee, shin, foot. Subject left = +X.
+    [{ id: "left_leg", sign: 1 }, { id: "right_leg", sign: -1 }].forEach(function (s) {
+      var hx = 0.082 * s.sign;
+      limbSegment([hx, 0.775, 0], [hx + 0.012 * s.sign, 0.448, 0.004], 0.076, 0.058, s.id);
+      addPart(tissueGroup, new THREE.SphereGeometry(0.056, 16, 12), [hx + 0.012 * s.sign, 0.446, 0.004], s.id);
+      limbSegment([hx + 0.012 * s.sign, 0.438, 0.004], [hx + 0.016 * s.sign, 0.083, 0.01], 0.055, 0.038, s.id);
+      addPart(tissueGroup, new THREE.BoxGeometry(0.078, 0.052, 0.175), [hx + 0.016 * s.sign, 0.038, 0.038], s.id, null, [1, 1, 1]);
+      addPart(tissueGroup, new THREE.SphereGeometry(0.046, 16, 12), [hx + 0.016 * s.sign, 0.056, -0.028], s.id, null, [0.95, 0.7, 0.9]);
+    });
+  }
+
+  function boneMaterial(id) {
+    var key = "bone-" + id;
+    if (!materials[key]) {
+      materials[key] = new THREE.MeshStandardMaterial({
+        color: 0xf1dca7, roughness: 0.5, metalness: 0.0,
+        emissive: 0x2a1c08, transparent: true, opacity: 1
+      });
+    }
+    return materials[key];
+  }
+
+  function addBone(geometry, position, id, rotation, scale) {
+    var mesh = new THREE.Mesh(geometry, boneMaterial(id));
+    mesh.position.set(position[0], position[1], position[2]);
+    if (rotation) mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
+    if (scale) mesh.scale.set(scale[0], scale[1], scale[2]);
+    mesh.userData.regionId = id;
+    mesh.userData.bone = true;
+    boneGroup.add(mesh);
+    boneMeshes.push(mesh);
+    return mesh;
+  }
+
+  function boneSegment(a, b, rTop, rBottom, id) {
+    var va = new THREE.Vector3(a[0], a[1], a[2]);
+    var vb = new THREE.Vector3(b[0], b[1], b[2]);
+    var dir = new THREE.Vector3().subVectors(vb, va);
+    var geo = new THREE.CylinderGeometry(rTop, rBottom, dir.length(), 14, 1, false);
+    var mesh = new THREE.Mesh(geo, boneMaterial(id));
+    mesh.position.copy(va).add(vb).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    mesh.userData.regionId = id;
+    mesh.userData.bone = true;
+    boneGroup.add(mesh);
+    boneMeshes.push(mesh);
+    return mesh;
+  }
+
+  function buildSkeleton() {
+    // Skull, spine and ribcage.
+    addBone(new THREE.SphereGeometry(0.078, 24, 18), [0, 1.598, 0.004], "head", null, [0.95, 1.08, 0.96]);
+    for (var i = 0; i < 4; i++) {
+      addBone(new THREE.CylinderGeometry(0.015, 0.015, 0.02, 10), [0, 1.478 - i * 0.026, -0.012], "head");
+    }
+    for (var j = 0; j < 9; j++) {
+      addBone(new THREE.CylinderGeometry(0.018, 0.018, 0.022, 10), [0, 1.40 - j * 0.036, -0.05], "trunk");
+    }
+    var ribScales = [0.97, 0.94, 0.89, 0.81, 0.7];
+    ribScales.forEach(function (scale, index) {
+      addBone(
+        new THREE.TorusGeometry(0.124 * scale, 0.0105, 8, 40, Math.PI * 1.74),
+        [0, 1.366 - index * 0.05, -0.01], "trunk",
+        [Math.PI / 2, 0, Math.PI * 0.13], [1, 0.62, 1]
+      );
+    });
+    addBone(new THREE.BoxGeometry(0.024, 0.19, 0.016), [0, 1.252, 0.094], "trunk");
+    // Pelvic ring.
+    addBone(new THREE.TorusGeometry(0.114, 0.022, 10, 44), [0, 0.848, 0], "pelvis", [Math.PI / 2, 0, 0], [1, 0.66, 1]);
+
+    // Long bones. Subject left = +X.
+    [{ id: "left_arm", sign: 1 }, { id: "right_arm", sign: -1 }].forEach(function (s) {
+      var sx = 0.196 * s.sign;
+      boneSegment([sx, 1.362, 0], [sx + 0.058 * s.sign, 1.118, 0.008], 0.018, 0.015, s.id);
+      boneSegment([sx + 0.058 * s.sign, 1.10, 0.008], [sx + 0.086 * s.sign, 0.878, 0.018], 0.013, 0.011, s.id);
+      addBone(new THREE.SphereGeometry(0.026, 14, 12), [sx + 0.092 * s.sign, 0.842, 0.02], s.id, null, [0.75, 0.95, 0.6]);
+    });
+    [{ id: "left_leg", sign: 1 }, { id: "right_leg", sign: -1 }].forEach(function (s) {
+      var hx = 0.082 * s.sign;
+      boneSegment([hx, 0.775, 0], [hx + 0.012 * s.sign, 0.452, 0.004], 0.023, 0.019, s.id);
+      boneSegment([hx + 0.012 * s.sign, 0.44, 0.004], [hx + 0.016 * s.sign, 0.092, 0.01], 0.017, 0.014, s.id);
+      addBone(new THREE.BoxGeometry(0.055, 0.026, 0.135), [hx + 0.016 * s.sign, 0.04, 0.04], s.id);
+    });
+    boneGroup.visible = false;
+  }
+
+  // ---------------------------------------------------------------- heatmap
+  function modeValue(mode, region) {
+    var field = MODES[mode].field;
+    var value = region[field];
+    return typeof value === "number" ? value : null;
+  }
+
+  function applyMode(mode) {
+    currentMode = mode;
+    state.mode = mode;
+    var conf = MODES[mode];
+    var dom = domain(mode);
+    var isBmd = mode === "bmd";
+
+    boneGroup.visible = isBmd;
+    tissueGroup.traverse(function (object) {
+      if (!object.isMesh) return;
+      var id = object.userData.regionId;
+      var region = regions[id];
+      var value = region ? modeValue(mode, region) : null;
+      var mat = object.material;
+      mat.opacity = isBmd ? 0.16 : 1;
+      mat.transparent = isBmd;
+      mat.depthWrite = !isBmd;
+      mat.color.set(value === null ? 0x5a6b7c : gradientColor(conf.stops, (value - dom.min) / (dom.max - dom.min)));
+      mat.emissive.set(0x000000);
+    });
+
+    boneGroup.traverse(function (object) {
+      if (!object.isMesh) return;
+      var region = regions[object.userData.regionId];
+      var value = region ? modeValue(mode, region) : null;
+      var mat = object.material;
+      mat.color.set(value === null ? 0x7c8794 : gradientColor(MODES.bmd.stops, (value - dom.min) / (dom.max - dom.min)));
+      mat.emissive.set(value === null ? 0x000000 : 0x1a1206);
+      mat.opacity = 1;
+    });
+
+    document.querySelectorAll(".mode").forEach(function (button) {
+      var active = button.dataset.mode === mode;
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+
+    els.legendBar.style.background = "linear-gradient(90deg," + conf.stops.join(",") + ")";
+    els.legendUnit.textContent = conf.label + " · " + conf.unit;
+    els.legendMin.textContent = dom.count ? dom.min.toFixed(mode === "bmd" ? 2 : 1) : "n/a";
+    els.legendMax.textContent = dom.count ? dom.max.toFixed(mode === "bmd" ? 2 : 1) : "n/a";
+    var missing = payload.regions.filter(function (r) { return modeValue(mode, r) === null; }).length;
+    els.legendNote.textContent = conf.note + (missing ? " " + missing + " of 7 regions unresolved (not reported)." : "");
+
+    if (selected) highlight(selected, true);
+    else if (hovered) highlight(hovered, true);
+    else highlight(null, false);
+  }
+
+  // ---------------------------------------------------------------- inspector
+  function valueOrMissing(value, digits, unit) {
+    var text = fmt(value, digits, unit);
+    return text === null ? '<span class="missing">not reported</span>' : text;
+  }
+
+  function showRegion(id) {
+    var region = regions[id];
+    if (!region) return;
+    els.regName.textContent = REGION_LABEL[id] || id;
+    els.regFat.innerHTML = valueOrMissing(region.fat_pct, 1, "%");
+    els.regFatKg.innerHTML = valueOrMissing(region.fat_kg, 2, "kg");
+    els.regLean.innerHTML = valueOrMissing(region.lean_soft_kg, 2, "kg");
+    els.regBmc.innerHTML = valueOrMissing(region.bmc_kg, 2, "kg");
+    els.regBmd.innerHTML = valueOrMissing(region.bmd_g_cm2, 2, "g/cm²");
+    var z = region.z_score;
+    var zText = z === null || z === undefined ? '<span class="missing">not reported</span>'
+      : (z > 0 ? "+" : "") + z.toFixed(1) + " SD";
+    els.regZ.innerHTML = zText;
+
+    var share = summary.total_mass_kg ? (region.total_kg / summary.total_mass_kg) * 100 : 0;
+    els.regShare.style.width = Math.max(0, Math.min(100, share)).toFixed(1) + "%";
+    els.regShareTxt.textContent = share.toFixed(1) + " %";
+
+    var unresolved = [];
+    if (region.fat_pct === null) unresolved.push("fat %");
+    if (region.bmd_g_cm2 === null) unresolved.push("BMD");
+    if (region.z_score === null) unresolved.push("Z-score");
+    els.regNote.textContent = unresolved.length
+      ? "Unresolved fields stay blank: " + unresolved.join(", ") + ". They are not imputed from other segments."
+      : "All documented fields were reported for this segment.";
+
+    els.regProvenance.textContent = "Schematic geometry for a documented educational partition — not a vendor ROI map or scanner output.";
+  }
+
+  function highlight(id, loud) {
+    var conf = MODES[currentMode];
+    var dom = domain(currentMode);
+    tissueMeshes.forEach(function (mesh) {
+      var active = id && mesh.userData.regionId === id;
+      var mat = mesh.material;
+      if (mat.__baseColor === undefined) mat.__baseColor = mat.color.getHex();
+      if (active) {
+        mat.emissive.set(0x0ea5e9); mat.emissiveIntensity = loud ? 0.22 : 0.09;
+        mesh.scale.setScalar(1.018);
+      } else {
+        mat.emissive.set(0x000000); mat.emissiveIntensity = 0; mesh.scale.setScalar(1);
+      }
+    });
+    boneMeshes.forEach(function (mesh) {
+      var active = id && mesh.userData.regionId === id;
+      mesh.material.emissive.set(active ? 0x38bdf8 : (currentMode === "bmd" ? 0x1a1206 : 0x000000));
+      mesh.material.emissiveIntensity = active ? 0.3 : 0.12;
+    });
+  }
+
+  function clearSelection() {
+    selected = null;
+    state.selected = null;
+    if (hovered) { showRegion(hovered); highlight(hovered, true); }
+    else { highlight(null, false); resetInspector(); }
+  }
+
+  function resetInspector() {
+    els.regName.textContent = "Hover a segment";
+    els.regNote.textContent = "Hover or click any segment of the mannequin. Missing values are shown as not reported; nothing is imputed.";
+    ["regFat", "regFatKg", "regLean", "regBmc", "regBmd", "regZ"].forEach(function (key) {
+      els[key].innerHTML = "—";
+    });
+    els.regShare.style.width = "0%";
+    els.regShareTxt.textContent = "—";
+  }
+
+  // ---------------------------------------------------------------- picking
+  function pick(event) {
+    var rect = els.canvas.getBoundingClientRect();
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    var targets = currentMode === "bmd" ? boneMeshes.concat(tissueMeshes) : tissueMeshes;
+    var hits = raycaster.intersectObjects(targets, false);
+    for (var i = 0; i < hits.length; i++) {
+      var id = hits[i].object.userData.regionId;
+      if (id && regions[id]) return { id: id, point: hits[i].point };
+    }
+    return null;
+  }
+
+  function onPointerMove(event) {
+    if (dragging) return;
+    var hit = pick(event);
+    if (!hit) {
+      if (hovered) { hovered = null; state.hovered = null; highlight(selected, true); if (selected) showRegion(selected); else resetInspector(); }
+      els.tooltip.style.opacity = "0";
+      els.canvas.classList.remove("pointing");
+      return;
+    }
+    if (hovered !== hit.id) {
+      hovered = hit.id;
+      state.hovered = hit.id;
+      if (!selected) { showRegion(hit.id); highlight(hit.id, true); }
+    }
+    els.tooltip.textContent = REGION_LABEL[hit.id];
+    els.tooltip.style.left = event.clientX + "px";
+    els.tooltip.style.top = event.clientY + "px";
+    els.tooltip.style.opacity = "1";
+    els.canvas.classList.add("pointing");
+  }
+
+  function onClick(event) {
+    if (dragMoved) return;
+    els.tooltip.style.opacity = "0";
+    var hit = pick(event);
+    if (!hit) { clearSelection(); return; }
+    selected = hit.id;
+    state.selected = hit.id;
+    showRegion(hit.id);
+    highlight(hit.id, true);
+  }
+
+  // ---------------------------------------------------------------- orbit
+  var down = null, dragMoved = false;
+  function onPointerDown(event) {
+    if (event.button !== undefined && event.button !== 0) return;
+    dragging = true;
+    dragMoved = false;
+    down = { x: event.clientX, y: event.clientY, yaw: targetYaw, pitch: targetPitch };
+    els.canvas.classList.add("dragging");
+    els.canvas.setPointerCapture && els.canvas.setPointerCapture(event.pointerId);
+  }
+  function onPointerMoveDrag(event) {
+    if (!dragging || !down) return;
+    var dx = (event.clientX - down.x) / window.innerWidth;
+    var dy = (event.clientY - down.y) / window.innerHeight;
+    if (Math.abs(dx) > 0.004 || Math.abs(dy) > 0.004) {
+      dragMoved = true;
+      autoRotate = false;
+      interacted = true;
+    }
+    targetYaw = down.yaw + dx * 5.2;
+    targetPitch = Math.max(-0.62, Math.min(0.62, down.pitch + dy * 2.4));
+    if (dragMoved) {
+      els.tooltip.style.opacity = "0";
+      if (hovered) { hovered = null; state.hovered = null; highlight(selected, true); }
+    }
+  }
+  function onPointerUp() {
+    dragging = false;
+    down = null;
+    els.canvas.classList.remove("dragging");
+  }
+  function onWheel(event) {
+    event.preventDefault();
+    interacted = true;
+    autoRotate = false;
+    targetDistance = Math.max(1.95, Math.min(5.2, targetDistance + Math.sign(event.deltaY) * 0.16));
+  }
+
+  function onKey(event) {
+    if (event.key === "1") applyMode("fat");
+    else if (event.key === "2") applyMode("lean");
+    else if (event.key === "3") applyMode("bmd");
+    else if (event.key === "Escape") clearSelection();
+    else if (event.key.toLowerCase() === "r") {
+      targetYaw = -0.35; targetPitch = 0.06; targetDistance = 3.5;
+      autoRotate = true; interacted = false; clearSelection();
+    }
+  }
+
+  // ---------------------------------------------------------------- loop
+  var clock = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    if (autoRotate && !dragging) targetYaw += 0.0018;
+    yaw += (targetYaw - yaw) * 0.12;
+    pitch += (targetPitch - pitch) * 0.12;
+    distance += (targetDistance - distance) * 0.12;
+    rig.rotation.y = yaw;
+    rig.rotation.x = pitch;
+    camera.position.z = distance;
+    camera.position.y = 0.98 + pitch * 0.12;
+    camera.lookAt(0, 0.9, 0);
+    renderer.render(scene, camera);
+    clock += 1;
+    if (clock % 30 === 0) state.frames = clock;
+  }
+
+  function onResize() {
+    if (!renderer || !camera) return;
+    var mobile = window.innerWidth <= 820;
+    var height = mobile ? window.innerHeight * 0.66 : window.innerHeight;
+    renderer.setSize(window.innerWidth, height, false);
+    camera.aspect = window.innerWidth / height;
+    camera.updateProjectionMatrix();
+  }
+
+  // ---------------------------------------------------------------- fallback
+  function renderFallback(reason) {
+    document.getElementById("fallback").style.display = "grid";
+    if (reason) document.getElementById("fallback-reason").textContent = reason;
+    var tbody = document.querySelector("#fallback-table tbody");
+    tbody.innerHTML = "";
+    payload.regions.forEach(function (r) {
+      var tr = document.createElement("tr");
+      [REGION_LABEL[r.id] || r.id,
+        r.fat_pct === null ? "not reported" : r.fat_pct.toFixed(1),
+        r.lean_soft_kg.toFixed(2), r.bmc_kg.toFixed(2),
+        r.bmd_g_cm2 === null ? "not reported" : r.bmd_g_cm2.toFixed(2),
+        r.z_score === null ? "not reported" : (r.z_score > 0 ? "+" : "") + r.z_score.toFixed(1)
+      ].forEach(function (value) {
+        var td = document.createElement("td");
+        td.textContent = value;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ---------------------------------------------------------------- boot
+  try {
+    initThree();
+    els.canvas.addEventListener("pointermove", function (event) {
+      if (dragging) onPointerMoveDrag(event); else onPointerMove(event);
+    });
+    els.canvas.addEventListener("pointerdown", onPointerDown);
+    els.canvas.addEventListener("pointerleave", function () {
+      els.tooltip.style.opacity = "0";
+      els.canvas.classList.remove("pointing");
+    });
+    window.addEventListener("pointerup", onPointerUp);
+    els.canvas.addEventListener("click", onClick);
+    els.canvas.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("resize", onResize);
+    window.addEventListener("keydown", onKey);
+    document.querySelectorAll(".mode").forEach(function (button) {
+      button.addEventListener("click", function () { applyMode(button.dataset.mode); });
+    });
+    onResize();
+  } catch (err) {
+    window.__DEXA_STATE__.ready = false;
+    window.__DEXA_STATE__.error = String(err && err.message || err);
+    renderFallback("WebGL could not start: " + (err && err.message ? err.message : err) + ". Numbers below are the same verified payload.");
+  }
+})();
+</script>
+</body>
+</html>

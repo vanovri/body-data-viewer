@@ -1,0 +1,99 @@
+{
+  "ok": true,
+  "failures": [],
+  "fixture": {
+    "path": "examples/synthetic_report.txt",
+    "pdf": "output/pdf/synthetic_report.pdf",
+    "json": "data/synthetic.json"
+  },
+  "routes_identical": true,
+  "summary": {
+    "total_mass_kg": 80.0,
+    "reported_total_mass_kg": 80.0,
+    "mass_discrepancy_percent": 0.0,
+    "fat_kg": 17.45,
+    "lean_soft_kg": 59.65,
+    "bmc_kg": 2.9,
+    "fat_mass_fraction_percent": 21.8125,
+    "arms": {
+      "left_lean_kg": 3.5,
+      "right_lean_kg": 3.55,
+      "difference_kg": 0.05,
+      "difference_percent_of_larger": 1.408450704225352,
+      "min_max_percent": 98.59154929577464
+    },
+    "legs": {
+      "left_lean_kg": 9.0,
+      "right_lean_kg": 9.1,
+      "difference_kg": 0.1,
+      "difference_percent_of_larger": 1.098901098901099,
+      "min_max_percent": 98.9010989010989
+    }
+  },
+  "regions": [
+    {
+      "id": "head",
+      "fat_pct": 21.3,
+      "lean_soft_kg": 3.7,
+      "bmd_g_cm2": 1.2,
+      "z_score": null
+    },
+    {
+      "id": "left_arm",
+      "fat_pct": 18.6,
+      "lean_soft_kg": 3.5,
+      "bmd_g_cm2": 0.9,
+      "z_score": 0.2
+    },
+    {
+      "id": "right_arm",
+      "fat_pct": 17.4,
+      "lean_soft_kg": 3.55,
+      "bmd_g_cm2": 0.92,
+      "z_score": 0.3
+    },
+    {
+      "id": "trunk",
+      "fat_pct": 24.0,
+      "lean_soft_kg": 23.7,
+      "bmd_g_cm2": 1.05,
+      "z_score": null
+    },
+    {
+      "id": "pelvis",
+      "fat_pct": 26.0,
+      "lean_soft_kg": 7.1,
+      "bmd_g_cm2": 1.1,
+      "z_score": null
+    },
+    {
+      "id": "left_leg",
+      "fat_pct": 21.7,
+      "lean_soft_kg": 9.0,
+      "bmd_g_cm2": 1.15,
+      "z_score": null
+    },
+    {
+      "id": "right_leg",
+      "fat_pct": null,
+      "lean_soft_kg": 9.1,
+      "bmd_g_cm2": null,
+      "z_score": null
+    }
+  ],
+  "viewer": {
+    "file": "dexa_body_twin.html",
+    "bytes": 647807,
+    "sha256": "5addcd4df94199db84d15c8545e23258ed4a0a0609931ec95d654e72cc8e8678",
+    "three_version": "0.128.0",
+    "three_sha256": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2",
+    "embedded_payload_matches": true,
+    "external_assets": false,
+    "network_fetch": false
+  },
+  "claims": {
+    "clinical": false,
+    "scanner_validation": false,
+    "note": "Synthetic teaching data. Arithmetic consistency only; no diagnosis or reference-population claim."
+  }
+}

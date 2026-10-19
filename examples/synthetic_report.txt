@@ -1,0 +1,28 @@
+SYNTHETIC TEACHING DATA. NO PATIENT OR SCAN.
+REPORT_SCHEMA: BODY_DATA_V1
+PROVENANCE: SYNTHETIC
+MASS_UNIT: g
+TOTAL_MASS_UNIT: kg
+BMD_UNIT: g/cm2
+REGION_PARTITION: DISJOINT_7
+FAT_PERCENT_BASIS: SOFT_TISSUE
+TOTAL_REPORTED_MASS: 80.000
+
+Trunk excludes pelvis in this invented partition.
+Columns: Region, Fat %, Fat mass, Lean soft mass, BMC mass, BMD, Z score.
+NA means not reported. It must remain missing.
+
+REGIONS_BEGIN
+Head         21.3    1000    3700   300   1.20    NA
+Left Arm     18.6     800    3500   200   0.90   +0.2
+Right Arm    17.4     750    3550   200   0.92   +0.3
+Trunk        24.0    7500   23700   800   1.05    NA
+Pelvis       26.0    2500    7100   400   1.10    NA
+Left Leg     21.7    2500    9000   500   1.15    NA
+Right Leg      NA    2400    9100   500     NA    NA
+REGIONS_END
+
+Mass reconciliation tolerance:0.5%. This checks table consistency only.
+Lean soft tissue is not a direct skeletal muscle measurement.
+BMD is reported areal density. BMC is a mass. Do not interchange them.
+No diagnosis, reference-population classification or treatment advice.

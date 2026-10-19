@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "provenance": {
+    "kind": "synthetic"
+  },
+  "units": {
+    "mass": "kg",
+    "bmd": "g/cm2"
+  },
+  "region_partition": "disjoint_7",
+  "fat_percent_basis": "soft_tissue",
+  "reported_total_mass_kg": 80.0,
+  "regions": [
+    {
+      "id": "head",
+      "fat_pct": 21.3,
+      "fat_kg": 1.0,
+      "lean_soft_kg": 3.7,
+      "bmc_kg": 0.3,
+      "total_kg": 5.0,
+      "bmd_g_cm2": 1.2,
+      "z_score": null
+    },
+    {
+      "id": "left_arm",
+      "fat_pct": 18.6,
+      "fat_kg": 0.8,
+      "lean_soft_kg": 3.5,
+      "bmc_kg": 0.2,
+      "total_kg": 4.5,
+      "bmd_g_cm2": 0.9,
+      "z_score": 0.2
+    },
+    {
+      "id": "right_arm",
+      "fat_pct": 17.4,
+      "fat_kg": 0.75,
+      "lean_soft_kg": 3.55,
+      "bmc_kg": 0.2,
+      "total_kg": 4.5,
+      "bmd_g_cm2": 0.92,
+      "z_score": 0.3
+    },
+    {
+      "id": "trunk",
+      "fat_pct": 24.0,
+      "fat_kg": 7.5,
+      "lean_soft_kg": 23.7,
+      "bmc_kg": 0.8,
+      "total_kg": 32.0,
+      "bmd_g_cm2": 1.05,
+      "z_score": null
+    },
+    {
+      "id": "pelvis",
+      "fat_pct": 26.0,
+      "fat_kg": 2.5,
+      "lean_soft_kg": 7.1,
+      "bmc_kg": 0.4,
+      "total_kg": 10.0,
+      "bmd_g_cm2": 1.1,
+      "z_score": null
+    },
+    {
+      "id": "left_leg",
+      "fat_pct": 21.7,
+      "fat_kg": 2.5,
+      "lean_soft_kg": 9.0,
+      "bmc_kg": 0.5,
+      "total_kg": 12.0,
+      "bmd_g_cm2": 1.15,
+      "z_score": null
+    },
+    {
+      "id": "right_leg",
+      "fat_pct": null,
+      "fat_kg": 2.4,
+      "lean_soft_kg": 9.1,
+      "bmc_kg": 0.5,
+      "total_kg": 12.0,
+      "bmd_g_cm2": null,
+      "z_score": null
+    }
+  ],
+  "summary": {
+    "total_mass_kg": 80.0,
+    "reported_total_mass_kg": 80.0,
+    "mass_discrepancy_percent": 0.0,
+    "fat_kg": 17.45,
+    "lean_soft_kg": 59.65,
+    "bmc_kg": 2.9,
+    "fat_mass_fraction_percent": 21.8125,
+    "arms": {
+      "left_lean_kg": 3.5,
+      "right_lean_kg": 3.55,
+      "difference_kg": 0.05,
+      "difference_percent_of_larger": 1.408450704225352,
+      "min_max_percent": 98.59154929577464
+    },
+    "legs": {
+      "left_lean_kg": 9.0,
+      "right_lean_kg": 9.1,
+      "difference_kg": 0.1,
+      "difference_percent_of_larger": 1.098901098901099,
+      "min_max_percent": 98.9010989010989
+    }
+  },
+  "validation": {
+    "mass_tolerance_percent": 0.5,
+    "fat_percent_tolerance_points": 0.2,
+    "status": "pass",
+    "meaning": "Data consistency only; no clinical interpretation"
+  }
+}

@@ -1,0 +1,38 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt pytest
+      - name: Referee tests
+        run: python -m pytest -q
+      - name: Viewer is reproducible
+        run: python tools/build_viewer.py --check
+      - name: Verification report
+        run: python tools/verify.py
+      - name: Package release
+        run: python tools/package_release.py
+      - name: Upload verification report
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification
+          path: |
+            reports/verification.json
+            dist/*.zip
+            dist/SHA256SUMS-*.txt
