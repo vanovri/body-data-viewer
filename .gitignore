@@ -9,3 +9,6 @@ reports/ci-*
 .DS_Store
 Thumbs.db
 output/*.json
+
+graphify-out/
+
