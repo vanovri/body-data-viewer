@@ -1,5 +1,7 @@
 # Architecture: body-data-viewer
 
+Crosscheck: 2026-11-08 WIB. The repository-local offline checks completed with exit code 0 in an interpreter/environment containing the declared dependencies. Hardware, live providers, deployment and unexecuted CI platforms are separate evidence boundaries.
+
 Reviewed on 7 November 2026 against the local working tree. Source files, manifests, entry points, and existing tests inform this document. Graphify provides an AST navigation aid. Runtime behavior described below comes from source inspection and local tests, not deployment evidence.
 
 ## Purpose and system context

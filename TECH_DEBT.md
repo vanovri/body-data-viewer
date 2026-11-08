@@ -1,6 +1,8 @@
 # Technical debt: body-data-viewer
 
-Reviewed on 7 November 2026. References use one-based lines in the current production files. Every diff below is a proposal, not an applied production change. Priorities express local engineering risk, not a measured performance claim.
+Crosschecked 2026-11-08 WIB. All code diffs below are proposal-only and have not changed production source. Source references and removed patch lines were checked against this working tree. Runtime speedups remain unmeasured unless evidence is explicitly cited.
+
+Reviewed on 8 November 2026. References use one-based lines in the current production files. Every diff below is a proposal, not an applied production change. Priorities express local engineering risk, not a measured performance claim.
 
 ## P2: Avoid frame-dependent automatic rotation
 
@@ -11,6 +13,7 @@ Automatic rotation advances a fixed angle per rendered frame. A 144 Hz display r
 Proposed before/after patch:
 
 ```diff
+diff --git a/viewer/dexa_body_twin.template.html b/viewer/dexa_body_twin.template.html
 --- a/viewer/dexa_body_twin.template.html
 +++ b/viewer/dexa_body_twin.template.html
 @@ -841,9 +841,13 @@
@@ -42,9 +45,10 @@ The text join assumes every PDF page extraction returns a string. Normalizing an
 Proposed before/after patch:
 
 ```diff
+diff --git a/dexa_report_parser.py b/dexa_report_parser.py
 --- a/dexa_report_parser.py
 +++ b/dexa_report_parser.py
-@@ -103,7 +103,7 @@
+@@ -103,6 +103,6 @@
      if path.stat().st_size>5_000_000:raise ValueError('PDF exceeds 5 MB')
      reader=PdfReader(path)
      if reader.is_encrypted or not 1<=len(reader.pages)<=3:raise ValueError('Only unencrypted 1-3-page template PDFs supported')
