@@ -322,3 +322,21 @@ def test_cli_reports_invalid_input_without_traceback():
     assert proc.returncode == 1
     assert "Traceback" not in proc.stderr
     assert "error:" in proc.stderr.lower()
+
+def test_read_pdf_rejects_non_pdf_and_corrupted_pdf(tmp_path, monkeypatch):
+    from pypdf.errors import PdfReadError
+
+    fake = tmp_path / "not_a_pdf.pdf"
+    fake.write_bytes(b"not-a-pdf")
+    with pytest.raises(ValueError, match="Expected a PDF file"):
+        parser.read_pdf(fake)
+
+    valid_header = tmp_path / "corrupt.pdf"
+    valid_header.write_bytes(b"%PDF-1.7\n%%EOF")
+    for exc in (PdfReadError("malformed xref"), RecursionError("nested objects")):
+        monkeypatch.setattr("pypdf.PdfReader", lambda _p, e=exc: (_ for _ in ()).throw(e))
+        with pytest.raises(ValueError, match="Invalid or corrupted PDF"):
+            parser.read_pdf(valid_header)
+        proc = run_cli("--pdf", str(fake), "--out", str(tmp_path / "out.json"))
+        assert proc.returncode == 1
+        assert "Traceback" not in proc.stderr
