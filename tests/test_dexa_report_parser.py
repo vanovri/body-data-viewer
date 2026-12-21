@@ -340,3 +340,34 @@ def test_read_pdf_rejects_non_pdf_and_corrupted_pdf(tmp_path, monkeypatch):
         proc = run_cli("--pdf", str(fake), "--out", str(tmp_path / "out.json"))
         assert proc.returncode == 1
         assert "Traceback" not in proc.stderr
+
+
+@pytest.mark.parametrize(("old", "new"), [
+    (b"/FlateDecode", b"/QlateDecode"),  # pypdf raises NotImplementedError
+    (b"/F1 2 0 R", b"/F1 99 0 R"),  # pypdf raises AttributeError
+])
+def test_cli_rejects_damaged_pdf_without_traceback(tmp_path, old, new):
+    original = PDF_FIXTURE.read_bytes()
+    assert old in original
+    damaged = tmp_path / "damaged.pdf"
+    damaged.write_bytes(original.replace(old, new))
+    proc = run_cli("--pdf", str(damaged), "--out", str(tmp_path / "out.json"))
+    assert proc.returncode == 1
+    assert "error: Invalid or corrupted PDF" in proc.stderr
+    assert "Traceback" not in proc.stderr
+
+
+@pytest.mark.parametrize("problem", ["encrypted", "four pages"])
+def test_read_pdf_names_the_unsupported_feature(tmp_path, problem):
+    from pypdf import PdfWriter
+
+    writer = PdfWriter(clone_from=PDF_FIXTURE)
+    if problem == "encrypted":
+        writer.encrypt("secret", algorithm="RC4-128")
+    else:
+        for _ in range(4 - len(writer.pages)):
+            writer.add_page(writer.pages[0])
+    unsupported = tmp_path / "unsupported.pdf"
+    writer.write(unsupported)
+    with pytest.raises(ValueError, match="Only unencrypted 1-3-page"):
+        parser.read_pdf(unsupported)

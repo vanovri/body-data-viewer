@@ -2,7 +2,7 @@
 
 This is not an OCR service, vendor-report adapter or clinical interpretation tool.
 """
-import argparse,json,re,zlib
+import argparse,json,re
 from decimal import Decimal,InvalidOperation
 from pathlib import Path
 
@@ -100,16 +100,16 @@ def parse_text(text):
 
 def read_pdf(path):
     from pypdf import PdfReader
-    from pypdf.errors import PyPdfError
     if path.stat().st_size>5_000_000:raise ValueError('PDF exceeds 5 MB')
     with path.open('rb') as fh:
         if fh.read(5)!=b'%PDF-':raise ValueError('Expected a PDF file')
     try:
         reader=PdfReader(path)
-        if reader.is_encrypted or not 1<=len(reader.pages)<=3:raise ValueError('Only unencrypted 1-3-page template PDFs supported')
-        text='\n'.join(page.extract_text(extraction_mode='layout') for page in reader.pages)
-    except (PyPdfError,zlib.error,EOFError,RecursionError) as exc:
+        supported=not reader.is_encrypted and 1<=len(reader.pages)<=3
+        text='\n'.join(page.extract_text(extraction_mode='layout') for page in reader.pages) if supported else ''
+    except Exception as exc:  # A damaged file makes pypdf raise many types, for example AttributeError and NotImplementedError.
         raise ValueError('Invalid or corrupted PDF') from exc
+    if not supported:raise ValueError('Only unencrypted 1-3-page template PDFs supported')
     if not text.strip():raise ValueError('No extractable text; OCR is not provided')
     return text
 
