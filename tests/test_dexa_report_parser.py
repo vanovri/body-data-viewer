@@ -333,13 +333,22 @@ def test_read_pdf_rejects_non_pdf_and_corrupted_pdf(tmp_path, monkeypatch):
 
     valid_header = tmp_path / "corrupt.pdf"
     valid_header.write_bytes(b"%PDF-1.7\n%%EOF")
-    for exc in (PdfReadError("malformed xref"), RecursionError("nested objects")):
+    for exc in (PdfReadError("malformed xref"), RecursionError("nested objects"), TypeError("invalid object")):
         monkeypatch.setattr("pypdf.PdfReader", lambda _p, e=exc: (_ for _ in ()).throw(e))
         with pytest.raises(ValueError, match="Invalid or corrupted PDF"):
             parser.read_pdf(valid_header)
         proc = run_cli("--pdf", str(fake), "--out", str(tmp_path / "out.json"))
         assert proc.returncode == 1
         assert "Traceback" not in proc.stderr
+
+
+def test_read_pdf_does_not_hide_unexpected_errors(monkeypatch):
+    def fail(_path):
+        raise RuntimeError("unexpected parser failure")
+
+    monkeypatch.setattr("pypdf.PdfReader", fail)
+    with pytest.raises(RuntimeError, match="unexpected parser failure"):
+        parser.read_pdf(PDF_FIXTURE)
 
 
 @pytest.mark.parametrize(("old", "new"), [

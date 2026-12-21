@@ -52,7 +52,7 @@ python tools/build_viewer.py --check   # fails if the committed HTML is stale
 
 ## Verification
 
-- `pytest` runs **44 referee tests**: the three input routes, unit conversion, missing-value preservation, fat-basis consistency, mass-gate boundaries, structural rejections (missing/duplicate/unknown region, bad schema, bad units, overlapping partition, boolean or out-of-range numbers), PDF/CLI corruption handling, CLI output protection and clean CLI error handling.
+- `pytest` runs **45 referee tests**: the three input routes, unit conversion, missing-value preservation, fat-basis consistency, mass-gate boundaries, structural rejections (missing/duplicate/unknown region, bad schema, bad units, overlapping partition, boolean or out-of-range numbers), PDF/CLI corruption handling, CLI output protection and clean CLI error handling.
 - The three routes produce byte-identical JSON for the same fixture.
 - Browser QA (`npm ci && npx playwright install chromium && npm run qa`) drives a real Chromium session, captures console errors, switches all three layers, and raycasts the trunk. Evidence lands in `docs/browser-qa.json` and four screenshots in `docs/`.
 - `tools/verify.py` re-runs the parser, checks the embedded payload byte-for-byte, confirms no external URLs in the artifact, and writes `reports/verification.json`.
@@ -61,7 +61,7 @@ Latest local run on 2026-12-22:
 
 | Check | Result |
 | --- | --- |
-| Tests | 44 passed |
+| Tests | 45 passed |
 | Text = PDF = JSON | identical |
 | Computed total vs reported | 80.000 kg vs 80.000 kg (0.000 %) |
 | Fat / lean soft tissue / BMC | 17.45 / 59.65 / 2.90 kg |
@@ -114,7 +114,7 @@ tools/create_example_pdf.py  regenerates the PDF fixture
 tools/verify.py              verification report
 tools/package_release.py     reproducible ZIP + SHA-256
 tools/browser_qa.mjs         Playwright QA and screenshots
-tests/                       44 referee tests
+tests/                       45 referee tests
 docs/                        previews and browser evidence
 ```
 
