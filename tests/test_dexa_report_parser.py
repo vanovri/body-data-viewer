@@ -342,13 +342,14 @@ def test_read_pdf_rejects_non_pdf_and_corrupted_pdf(tmp_path, monkeypatch):
         assert "Traceback" not in proc.stderr
 
 
-def test_read_pdf_does_not_hide_unexpected_errors(monkeypatch):
+def test_read_pdf_reports_any_pypdf_error_and_keeps_its_cause(monkeypatch):
     def fail(_path):
-        raise RuntimeError("unexpected parser failure")
+        raise KeyError("900")  # pypdf raised this for a damaged PDF with a form field
 
     monkeypatch.setattr("pypdf.PdfReader", fail)
-    with pytest.raises(RuntimeError, match="unexpected parser failure"):
+    with pytest.raises(ValueError, match="Invalid or corrupted PDF") as caught:
         parser.read_pdf(PDF_FIXTURE)
+    assert isinstance(caught.value.__cause__, KeyError)
 
 
 @pytest.mark.parametrize(("old", "new"), [
